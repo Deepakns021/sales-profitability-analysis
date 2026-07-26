@@ -1,0 +1,556 @@
+{
+  "surface": "dashboard",
+  "manifest": {
+    "version": 1,
+    "surface": "dashboard",
+    "title": "Sales & Profitability Dashboard",
+    "description": "A portfolio analysis of retail transaction-line sales, profitability, discounting, geography, and product mix.",
+    "generatedAt": "2026-07-24T14:43:32.162977+00:00",
+    "sources": [
+      {
+        "id": "superstore_csv",
+        "label": "Sample Superstore CSV",
+        "path": "SampleSuperstore.csv",
+        "query": {
+          "description": "Deduplicated transaction-line aggregation from the Sample Superstore retail extract.",
+          "engine": "duckdb",
+          "language": "sql",
+          "sql": "WITH deduplicated AS (SELECT DISTINCT * FROM read_csv_auto('SampleSuperstore.csv')), base AS (SELECT *, CASE WHEN Discount = 0 THEN '0%' WHEN Discount <= 0.20 THEN '1-20%' WHEN Discount <= 0.40 THEN '21-40%' ELSE '41%+' END AS discount_band FROM deduplicated) SELECT * FROM base;",
+          "tables_used": [
+            "SampleSuperstore.csv"
+          ],
+          "filters": [
+            "17 exact duplicate rows removed",
+            "No date, order ID, or customer ID fields available"
+          ],
+          "metric_definitions": [
+            "Sales: sum of Sales across deduplicated transaction lines.",
+            "Profit: sum of Profit across deduplicated transaction lines.",
+            "Profit margin: total profit divided by total sales.",
+            "Loss-making lines: transaction lines with Profit below zero."
+          ]
+        }
+      }
+    ],
+    "cards": [
+      {
+        "id": "sales",
+        "description": "Total revenue across deduplicated transaction lines.",
+        "dataset": "summary",
+        "sourceId": "superstore_csv",
+        "metrics": [
+          {
+            "label": "Sales",
+            "field": "sales",
+            "format": "currency"
+          }
+        ]
+      },
+      {
+        "id": "profit",
+        "description": "Net profit across deduplicated transaction lines.",
+        "dataset": "summary",
+        "sourceId": "superstore_csv",
+        "metrics": [
+          {
+            "label": "Profit",
+            "field": "profit",
+            "format": "currency"
+          }
+        ]
+      },
+      {
+        "id": "margin",
+        "description": "Net profit divided by sales.",
+        "dataset": "summary",
+        "sourceId": "superstore_csv",
+        "metrics": [
+          {
+            "label": "Profit Margin",
+            "field": "profit_margin",
+            "format": "percent"
+          }
+        ]
+      },
+      {
+        "id": "loss_lines",
+        "description": "Transaction lines with negative profit; this is not a customer or order count.",
+        "dataset": "summary",
+        "sourceId": "superstore_csv",
+        "metrics": [
+          {
+            "label": "Loss-Making Lines",
+            "field": "loss_lines",
+            "format": "number"
+          }
+        ]
+      }
+    ],
+    "charts": [
+      {
+        "id": "profit_by_region",
+        "title": "Profit by Region",
+        "subtitle": "The West has the highest profit and the Central region has the lowest margin.",
+        "type": "bar",
+        "dataset": "regions",
+        "sourceId": "superstore_csv",
+        "encodings": {
+          "x": {
+            "field": "Region",
+            "type": "nominal"
+          },
+          "y": {
+            "field": "profit",
+            "type": "quantitative",
+            "format": "currency"
+          },
+          "tooltip": [
+            {
+              "field": "sales",
+              "type": "quantitative",
+              "format": "currency"
+            },
+            {
+              "field": "profit_margin",
+              "type": "quantitative",
+              "format": "percent"
+            }
+          ]
+        }
+      },
+      {
+        "id": "margin_by_discount",
+        "title": "Profit Margin by Discount Band",
+        "subtitle": "Discounting above 20% is associated with aggregate losses in this extract.",
+        "type": "bar",
+        "dataset": "discounts",
+        "sourceId": "superstore_csv",
+        "encodings": {
+          "x": {
+            "field": "discount_band",
+            "type": "ordinal"
+          },
+          "y": {
+            "field": "profit_margin",
+            "type": "quantitative",
+            "format": "percent"
+          },
+          "tooltip": [
+            {
+              "field": "sales",
+              "type": "quantitative",
+              "format": "currency"
+            },
+            {
+              "field": "profit",
+              "type": "quantitative",
+              "format": "currency"
+            },
+            {
+              "field": "transaction_lines",
+              "type": "quantitative",
+              "format": "number"
+            }
+          ]
+        }
+      },
+      {
+        "id": "profit_by_category",
+        "title": "Profit by Product Category",
+        "subtitle": "Technology and Office Supplies combine high margin with strong profit contribution.",
+        "type": "bar",
+        "dataset": "categories",
+        "sourceId": "superstore_csv",
+        "encodings": {
+          "x": {
+            "field": "Category",
+            "type": "nominal"
+          },
+          "y": {
+            "field": "profit",
+            "type": "quantitative",
+            "format": "currency"
+          },
+          "tooltip": [
+            {
+              "field": "sales",
+              "type": "quantitative",
+              "format": "currency"
+            },
+            {
+              "field": "profit_margin",
+              "type": "quantitative",
+              "format": "percent"
+            }
+          ]
+        }
+      }
+    ],
+    "tables": [
+      {
+        "id": "subcategory_performance",
+        "title": "Sub-Category Profitability",
+        "subtitle": "Ranked by profit to surface products needing commercial review.",
+        "dataset": "subcategories",
+        "sourceId": "superstore_csv",
+        "defaultSort": {
+          "field": "profit",
+          "direction": "asc"
+        },
+        "columns": [
+          {
+            "field": "Sub-Category",
+            "label": "Sub-Category",
+            "type": "text"
+          },
+          {
+            "field": "sales",
+            "label": "Sales",
+            "format": "currency",
+            "type": "currency",
+            "align": "right"
+          },
+          {
+            "field": "profit",
+            "label": "Profit",
+            "format": "currency",
+            "type": "currency",
+            "align": "right"
+          },
+          {
+            "field": "profit_margin",
+            "label": "Profit Margin",
+            "format": "percent",
+            "type": "percent",
+            "align": "right"
+          },
+          {
+            "field": "transaction_lines",
+            "label": "Transaction Lines",
+            "format": "number",
+            "type": "number",
+            "align": "right"
+          }
+        ]
+      }
+    ],
+    "blocks": [
+      {
+        "id": "dashboard_context",
+        "type": "markdown",
+        "body": "## Portfolio dashboard\n\nThis dashboard evaluates **retail transaction-line performance** across geography, category, and discount band. It is intentionally not presented as an order-, customer-, or time-trend analysis because the source extract does not contain those identifiers.",
+        "sourceId": "superstore_csv"
+      },
+      {
+        "id": "hero_metrics",
+        "type": "metric-strip",
+        "cardIds": [
+          "sales",
+          "profit",
+          "margin",
+          "loss_lines"
+        ]
+      },
+      {
+        "id": "region_chart",
+        "type": "chart",
+        "chartId": "profit_by_region"
+      },
+      {
+        "id": "discount_chart",
+        "type": "chart",
+        "chartId": "margin_by_discount"
+      },
+      {
+        "id": "category_chart",
+        "type": "chart",
+        "chartId": "profit_by_category"
+      },
+      {
+        "id": "subcategory_table",
+        "type": "table",
+        "tableId": "subcategory_performance"
+      },
+      {
+        "id": "recommendations",
+        "type": "markdown",
+        "body": "## Business recommendations\n\n1. **Introduce a discount guardrail above 20%.** The 21\u201340% and 41%+ discount bands are net unprofitable in aggregate.\n2. **Review Tables and Bookcases.** These sub-categories are loss-making overall despite meaningful sales, pointing to a pricing, cost, or discounting issue.\n3. **Prioritize high-margin growth in Technology and Office Supplies.** Both categories provide substantially stronger margins than Furniture.",
+        "sourceId": "superstore_csv"
+      },
+      {
+        "id": "caveat",
+        "type": "markdown",
+        "body": "## Data note\n\nThe source has no missing values. Seventeen exact duplicate rows (0.17% of the extract) were removed. Results are a static portfolio snapshot; there is no refresh connection."
+      }
+    ]
+  },
+  "snapshot": {
+    "version": 1,
+    "generatedAt": "2026-07-24T14:43:32.162977+00:00",
+    "status": "ready",
+    "datasets": {
+      "summary": [
+        {
+          "sales": 2296195.5903,
+          "profit": 286241.42260000005,
+          "profit_margin": 0.1246589897695093,
+          "units": 37820,
+          "transaction_lines": 9977,
+          "loss_lines": 1869,
+          "loss_line_rate": 0.1873308609802546
+        }
+      ],
+      "regions": [
+        {
+          "Region": "West",
+          "sales": 725255.6365,
+          "profit": 108329.8079,
+          "units": 12234,
+          "transaction_lines": 3193,
+          "profit_margin": 0.14936776
+        },
+        {
+          "Region": "East",
+          "sales": 678435.196,
+          "profit": 91506.3092,
+          "units": 10609,
+          "transaction_lines": 2845,
+          "profit_margin": 0.13487848
+        },
+        {
+          "Region": "South",
+          "sales": 391721.905,
+          "profit": 46749.4303,
+          "units": 6209,
+          "transaction_lines": 1620,
+          "profit_margin": 0.11934342
+        },
+        {
+          "Region": "Central",
+          "sales": 500782.8528,
+          "profit": 39655.8752,
+          "units": 8768,
+          "transaction_lines": 2319,
+          "profit_margin": 0.07918777
+        }
+      ],
+      "categories": [
+        {
+          "Category": "Technology",
+          "sales": 836154.033,
+          "profit": 145454.9481,
+          "units": 6939,
+          "profit_margin": 0.17395712
+        },
+        {
+          "Category": "Office Supplies",
+          "sales": 718735.244,
+          "profit": 122364.6608,
+          "units": 22861,
+          "profit_margin": 0.17024998
+        },
+        {
+          "Category": "Furniture",
+          "sales": 741306.3133,
+          "profit": 18421.8137,
+          "units": 8020,
+          "profit_margin": 0.02485047
+        }
+      ],
+      "discounts": [
+        {
+          "discount_band": "0%",
+          "transaction_lines": 4787,
+          "sales": 1087277.56,
+          "profit": 320844.4073,
+          "profit_margin": 0.2950897
+        },
+        {
+          "discount_band": "1-20%",
+          "transaction_lines": 3799,
+          "sales": 846432.8165,
+          "profit": 100754.7755,
+          "profit_margin": 0.11903458
+        },
+        {
+          "discount_band": "21-40%",
+          "transaction_lines": 459,
+          "sales": 233856.5258,
+          "profit": -35805.4067,
+          "profit_margin": -0.15310844
+        },
+        {
+          "discount_band": "41%+",
+          "transaction_lines": 932,
+          "sales": 128628.688,
+          "profit": -99552.3535,
+          "profit_margin": -0.7739514
+        }
+      ],
+      "subcategories": [
+        {
+          "Sub-Category": "Tables",
+          "sales": 206965.532,
+          "profit": -17725.4811,
+          "units": 1241,
+          "transaction_lines": 319,
+          "profit_margin": -0.0856446
+        },
+        {
+          "Sub-Category": "Bookcases",
+          "sales": 114879.9963,
+          "profit": -3472.556,
+          "units": 868,
+          "transaction_lines": 228,
+          "profit_margin": -0.03022768
+        },
+        {
+          "Sub-Category": "Supplies",
+          "sales": 46673.538,
+          "profit": -1189.0995,
+          "units": 647,
+          "transaction_lines": 190,
+          "profit_margin": -0.02547695
+        },
+        {
+          "Sub-Category": "Fasteners",
+          "sales": 3024.28,
+          "profit": 949.5182,
+          "units": 914,
+          "transaction_lines": 217,
+          "profit_margin": 0.31396504
+        },
+        {
+          "Sub-Category": "Machines",
+          "sales": 189238.631,
+          "profit": 3384.7569,
+          "units": 440,
+          "transaction_lines": 115,
+          "profit_margin": 0.01788618
+        },
+        {
+          "Sub-Category": "Labels",
+          "sales": 12444.912,
+          "profit": 5526.382,
+          "units": 1396,
+          "transaction_lines": 363,
+          "profit_margin": 0.44406758
+        },
+        {
+          "Sub-Category": "Art",
+          "sales": 27107.032,
+          "profit": 6524.6118,
+          "units": 2996,
+          "transaction_lines": 795,
+          "profit_margin": 0.24069813
+        },
+        {
+          "Sub-Category": "Envelopes",
+          "sales": 16476.402,
+          "profit": 6964.1767,
+          "units": 906,
+          "transaction_lines": 254,
+          "profit_margin": 0.42267582
+        },
+        {
+          "Sub-Category": "Furnishings",
+          "sales": 91683.024,
+          "profit": 13052.723,
+          "units": 3560,
+          "transaction_lines": 956,
+          "profit_margin": 0.14236794
+        },
+        {
+          "Sub-Category": "Appliances",
+          "sales": 107532.161,
+          "profit": 18138.0054,
+          "units": 1729,
+          "transaction_lines": 466,
+          "profit_margin": 0.16867517
+        },
+        {
+          "Sub-Category": "Storage",
+          "sales": 223843.608,
+          "profit": 21278.8264,
+          "units": 3158,
+          "transaction_lines": 846,
+          "profit_margin": 0.09506113
+        },
+        {
+          "Sub-Category": "Chairs",
+          "sales": 327777.761,
+          "profit": 26567.1278,
+          "units": 2351,
+          "transaction_lines": 615,
+          "profit_margin": 0.08105226
+        },
+        {
+          "Sub-Category": "Binders",
+          "sales": 203409.169,
+          "profit": 30228.0003,
+          "units": 5971,
+          "transaction_lines": 1522,
+          "profit_margin": 0.14860687
+        },
+        {
+          "Sub-Category": "Paper",
+          "sales": 78224.142,
+          "profit": 33944.2395,
+          "units": 5144,
+          "transaction_lines": 1359,
+          "profit_margin": 0.43393559
+        },
+        {
+          "Sub-Category": "Accessories",
+          "sales": 167380.318,
+          "profit": 41936.6357,
+          "units": 2976,
+          "transaction_lines": 775,
+          "profit_margin": 0.250547
+        },
+        {
+          "Sub-Category": "Phones",
+          "sales": 330007.054,
+          "profit": 44515.7306,
+          "units": 3289,
+          "transaction_lines": 889,
+          "profit_margin": 0.13489327
+        },
+        {
+          "Sub-Category": "Copiers",
+          "sales": 149528.03,
+          "profit": 55617.8249,
+          "units": 234,
+          "transaction_lines": 68,
+          "profit_margin": 0.37195585
+        }
+      ]
+    }
+  },
+  "sources": [
+    {
+      "id": "superstore_csv",
+      "label": "Sample Superstore CSV",
+      "path": "SampleSuperstore.csv",
+      "query": {
+        "description": "Deduplicated transaction-line aggregation from the Sample Superstore retail extract.",
+        "engine": "duckdb",
+        "language": "sql",
+        "sql": "WITH deduplicated AS (SELECT DISTINCT * FROM read_csv_auto('SampleSuperstore.csv')), base AS (SELECT *, CASE WHEN Discount = 0 THEN '0%' WHEN Discount <= 0.20 THEN '1-20%' WHEN Discount <= 0.40 THEN '21-40%' ELSE '41%+' END AS discount_band FROM deduplicated) SELECT * FROM base;",
+        "tables_used": [
+          "SampleSuperstore.csv"
+        ],
+        "filters": [
+          "17 exact duplicate rows removed",
+          "No date, order ID, or customer ID fields available"
+        ],
+        "metric_definitions": [
+          "Sales: sum of Sales across deduplicated transaction lines.",
+          "Profit: sum of Profit across deduplicated transaction lines.",
+          "Profit margin: total profit divided by total sales.",
+          "Loss-making lines: transaction lines with Profit below zero."
+        ]
+      }
+    }
+  ]
+}
